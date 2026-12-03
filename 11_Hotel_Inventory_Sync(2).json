@@ -1,0 +1,464 @@
+{
+  "name": "11_Hotel_Inventory_Sync",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "=book-room",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        144
+      ],
+      "id": "09d0b5ec-a66b-4167-8369-6f27e01f4f01",
+      "name": "Webhook",
+      "webhookId": "0782df9f-b60c-4ec6-a9d2-e3ce6bcdb0dc"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "c817154f-b5c0-49cc-827d-d7148422555b",
+              "leftValue": "={{ $json.body.room_type }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "137f17f6-4809-4723-963e-80dcfd668bdc",
+              "leftValue": "={{ $json.body.rooms_requested }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        224,
+        144
+      ],
+      "id": "ed5e5647-2c75-44e2-bc09-52bb7cf2434d",
+      "name": "IF: Valid Payload"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"status\": \"INVALID_REQUEST\",\n  \"message\": \"Missing room_type or rooms_requested must be greater than 0.\"\n}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        448,
+        240
+      ],
+      "id": "15711398-28c5-4b84-9cc8-10827ad4c361",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "8b7be5ee-00a4-47db-b278-20d0fc68623c",
+              "leftValue": "={{ $json.body.status }}",
+              "rightValue": "Confirmed",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        48
+      ],
+      "id": "5f139698-0b6d-46bc-b8f3-581dd414fd86",
+      "name": "IF: Status Confirmed?"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"status\": \"IGNORED\",\n  \"message\": \"Only Confirmed bookings update inventory.\"\n}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        672,
+        144
+      ],
+      "id": "3f4b4588-40ab-46c9-8acf-7ec0b5b3e270",
+      "name": "Respond 200 Ignored"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "hotel_rooms",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "room_type",
+              "keyValue": "={{ $json.body.room_type.toUpperCase() }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        672,
+        -48
+      ],
+      "id": "20ebfc1c-f4d3-4417-af86-9edf63183201",
+      "name": "Get Room from DB",
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "WDhD64YDRG0AbXQ9",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "8873243c-c127-4669-8121-0fd316ed69fc",
+              "leftValue": "={{ $json.room_type }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        896,
+        -48
+      ],
+      "id": "9effe186-74eb-4c95-a5fb-2327e1df062d",
+      "name": "IF: Room Exists?"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"NOT_FOUND\",\n  \"message\": \"Room type does not exist in hotel inventory.\",\n  \"requested_room\": \"{{ $('Webhook').item.json.body.room_type }}\"\n}",
+        "options": {
+          "responseCode": 404
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1120,
+        48
+      ],
+      "id": "fa60526c-2617-42e0-959e-56debc86f16f",
+      "name": "Respond 404 Not Found"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Łączymy zamówienie z Webhooka ze stanem magazynu z Supabase\nconst booking = $('Webhook').item.json.body;\nconst room = $json;\n\nconst requested = Number(booking.rooms_requested);\nconst available = Number(room.available_rooms);\n\nreturn {\n  json: {\n    booking_id: booking.booking_id,\n    room_type: room.room_type,\n    rooms_requested: requested,\n    available_rooms: available,\n    has_enough_rooms: available >= requested,\n    remaining_rooms: available - requested\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        -144
+      ],
+      "id": "5989feae-d8ec-43ce-be13-cfce0c82cf86",
+      "name": "Calculate Inventory"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "60d1a321-cf93-4aad-81cf-d27fc6901fb5",
+              "leftValue": "={{ $json.has_enough_rooms }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1344,
+        -144
+      ],
+      "id": "c5e1a652-f2f5-4489-b580-6c61a9ab0325",
+      "name": "IF: Enough Rooms?"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"OVERBOOKING_BLOCKED\",\n  \"message\": \"Not enough rooms available.\",\n  \"room_type\": \"{{ $json.room_type }}\",\n  \"requested\": {{ $json.rooms_requested }},\n  \"available\": {{ $json.available_rooms }}\n}",
+        "options": {
+          "responseCode": 409
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1568,
+        -48
+      ],
+      "id": "0ddb8bf7-6ba9-499a-b7c1-ce83bd376989",
+      "name": "Respond 409 Conflict"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "hotel_rooms",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "room_type",
+              "condition": "eq",
+              "keyValue": "={{ $json.room_type }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "available_rooms",
+              "fieldValue": "={{ $json.remaining_rooms }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1568,
+        -240
+      ],
+      "id": "9d3649f2-ac72-4398-8dcb-c3614447e3aa",
+      "name": "Update Room Stock",
+      "credentials": {
+        "supabaseApi": {
+          "id": "WDhD64YDRG0AbXQ9",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"CONFIRMED\",\n  \"booking_id\": \"{{ $('Calculate Inventory').item.json.booking_id }}\",\n  \"room_type\": \"{{ $json.room_type }}\",\n  \"rooms_deducted\": {{ $('Calculate Inventory').item.json.rooms_requested }},\n  \"remaining_rooms\": {{ $json.available_rooms }}\n}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1792,
+        -240
+      ],
+      "id": "e1be53a5-e859-4cce-8a03-42089b6b14ca",
+      "name": "Respond 200 OK"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "IF: Valid Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Valid Payload": {
+      "main": [
+        [
+          {
+            "node": "IF: Status Confirmed?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Status Confirmed?": {
+      "main": [
+        [
+          {
+            "node": "Get Room from DB",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 200 Ignored",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Room from DB": {
+      "main": [
+        [
+          {
+            "node": "IF: Room Exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Room Exists?": {
+      "main": [
+        [
+          {
+            "node": "Calculate Inventory",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 404 Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate Inventory": {
+      "main": [
+        [
+          {
+            "node": "IF: Enough Rooms?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Enough Rooms?": {
+      "main": [
+        [
+          {
+            "node": "Update Room Stock",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 409 Conflict",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Room Stock": {
+      "main": [
+        [
+          {
+            "node": "Respond 200 OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ecb4fee8-c5de-4089-bf01-cd2bc469725c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "72c8eabe7804f39cd7e58bae2c3fb053054abde2acff93fb202ed190b110da9c"
+  },
+  "nodeGroups": [],
+  "id": "IySFOUhnI9cErWin",
+  "tags": []
+}
